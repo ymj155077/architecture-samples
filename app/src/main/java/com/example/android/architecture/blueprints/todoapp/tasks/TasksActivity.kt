@@ -16,8 +16,11 @@
 package com.example.android.architecture.blueprints.todoapp.tasks
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.os.Bundle
+import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.navigation.NavController
 import androidx.navigation.findNavController
@@ -55,6 +58,74 @@ class TasksActivity : AppCompatActivity() {
     override fun onSupportNavigateUp(): Boolean {
         return findNavController(R.id.nav_host_fragment).navigateUp(appBarConfiguration) ||
             super.onSupportNavigateUp()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Log.d("TasksActivity", "Configuration changed, triggering toolbar reflection")
+        
+        // 强制刷新Toolbar
+        forceRefreshToolbar()
+    }
+
+    /**
+     * 使用反射强制刷新Toolbar
+     * 这会更新Toolbar的内部状态以适应新的配置
+     */
+    private fun forceRefreshToolbar() {
+        try {
+            val toolbar = findViewById<Toolbar>(R.id.toolbar)
+            
+            // 方法1: 反射访问Toolbar的mTitleTextView字段并重新设置
+            try {
+                val titleTextViewField = Toolbar::class.java.getDeclaredField("mTitleTextView")
+                titleTextViewField.isAccessible = true
+                val titleTextView = titleTextViewField.get(toolbar)
+                
+                if (titleTextView != null) {
+                    Log.d("TasksActivity", "Toolbar title view found, forcing refresh via reflection")
+                    // 重新设置标题以触发更新
+                    val currentTitle = toolbar.title
+                    toolbar.title = ""
+                    toolbar.title = currentTitle
+                }
+            } catch (e: NoSuchFieldException) {
+                Log.w("TasksActivity", "mTitleTextView field not found: ${e.message}")
+            }
+            
+            // 方法2: 反射调用Toolbar的私有方法来更新菜单
+            try {
+                val ensureMenuMethod = Toolbar::class.java.getDeclaredMethod("ensureMenu")
+                ensureMenuMethod.isAccessible = true
+                ensureMenuMethod.invoke(toolbar)
+                Log.d("TasksActivity", "Called ensureMenu via reflection")
+            } catch (e: NoSuchMethodException) {
+                Log.w("TasksActivity", "ensureMenu method not found: ${e.message}")
+            }
+            
+            // 方法3: 强制requestLayout和invalidate
+            toolbar.requestLayout()
+            toolbar.invalidate()
+            
+            // 方法4: 重新设置ActionBar以确保配置更新
+            supportActionBar?.let {
+                val title = it.title
+                val subtitle = it.subtitle
+                val displayOptions = it.displayOptions
+                
+                // 重新设置以触发更新
+                setSupportActionBar(toolbar)
+                setupActionBarWithNavController(
+                    findNavController(R.id.nav_host_fragment), 
+                    appBarConfiguration
+                )
+                
+                Log.d("TasksActivity", "ActionBar refreshed via reflection process")
+            }
+            
+        } catch (e: Exception) {
+            Log.e("TasksActivity", "Error during toolbar reflection: ${e.message}", e)
+        }
     }
 
     private fun setupNavigationDrawer() {
